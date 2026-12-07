@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 const projects = [
   {
     title: "App Governance for Microsoft Security",
@@ -9,16 +11,17 @@ const projects = [
   {
     title: "Redmond Rentals",
     description:
-      "Built a community tool-sharing marketplace that helps neighbors rent useful equipment, save money, and reduce waste.",
-    technologies: ["Next.js", "TypeScript", "Stripe", "Azure"],
+      "Designed and built a production community tool-sharing marketplace for renting lawn equipment, power tools, ladders, and other household equipment from nearby neighbors. The platform supports ZIP-based discovery, listing creation and admin review, private pickup-area protection, owner discounts, ratings, and responsive web onboarding. Implemented multi-provider authentication, client-direct Vercel Blob image uploads, Stripe card payments with separate refundable deposit authorization, Stripe Connect owner payouts, Resend email notifications, and server-side rental and payment validation. Deployed the full-stack application on Vercel with a Prisma-backed database and documented legal, payment, and owner onboarding flows.",
+    technologies: ["Next.js", "TypeScript", "Express", "Prisma", "PostgreSQL", "Stripe", "Vercel", "Vercel Blob"],
     link: "https://redmond-rentals.org",
   },
   {
     title: "College Explorer",
     description:
-      "Built a college research app with Google sign-in, college data, maps, favorites, and community discussions.",
+      "Built and published a Flutter college-discovery app that helps students research, compare, and save colleges. The app combines Google sign-in, College Scorecard data, map-based exploration, favorites stored locally, and a community discussion experience to support college decision-making.",
     technologies: ["Flutter", "Firebase", "Google Maps", "College Scorecard API"],
-    link: "/college-explorer/privacy-policy",
+    image: "/images/college-explorer.jpg",
+    link: "https://play.google.com/store/apps/details?id=com.gavs.college_app&hl=en",
   },
   {
     title: "Cost-Saving Microservice",
@@ -78,6 +81,17 @@ export default function ProjectsPage() {
             key={index}
             className="p-6 border border-foreground/10 rounded-lg hover:border-foreground/30 transition-colors"
           >
+            {project.image && (
+              <div className="relative mb-5 h-48 overflow-hidden rounded-lg">
+                <Image
+                  src={project.image}
+                  alt={`${project.title} project image`}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 768px"
+                />
+              </div>
+            )}
             <h2 className="text-xl font-semibold">
               {project.link ? (
                 <a
