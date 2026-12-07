@@ -1,5 +1,12 @@
 const projects = [
   {
+    title: "App Governance for Microsoft Security",
+    description:
+      "Lead designer and developer on the team that built Microsoft App Governance from the ground up. Instrumental in designing the network stack, microservices architecture, hosting infrastructure, and OData-based API that power visibility, governance, anomaly detection, policy alerts, and remediation for OAuth-enabled applications.",
+    technologies: ["Microsoft Security", "Azure", "Microservices", "OData API", "Cloud Infrastructure"],
+    link: "https://learn.microsoft.com/en-us/defender-cloud-apps/app-governance-manage-app-governance",
+  },
+  {
     title: "Redmond Rentals",
     description:
       "Built a community tool-sharing marketplace that helps neighbors rent useful equipment, save money, and reduce waste.",
