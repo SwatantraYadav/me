@@ -20,7 +20,7 @@ const projects = [
     description:
       "Built and published a Flutter college-discovery app that helps students research, compare, and save colleges. The app combines Google sign-in, College Scorecard data, map-based exploration, favorites stored locally, and a community discussion experience to support college decision-making.",
     technologies: ["Flutter", "Firebase", "Google Maps", "College Scorecard API"],
-    image: "/images/college-explorer.jpg",
+    image: "/images/college-explorer-search.png",
     link: "https://play.google.com/store/apps/details?id=com.gavs.college_app&hl=en",
   },
   {
