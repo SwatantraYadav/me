@@ -25,7 +25,8 @@ const projects = [
     description:
       "Designed and built a Microsoft security microservice that contributed to approximately $5M in annual savings while supporting web-protection capabilities such as web-threat detection, content filtering, custom URL/IP indicators, and allow, warn, or block enforcement. The service improved visibility into web activity and helped security teams investigate and respond to risky destinations across Microsoft Edge and other browsers.",
     technologies: ["Microsoft Defender for Endpoint", "Azure", "C#", "Microservices", "Network Protection"],
-    link: "https://learn.microsoft.com/en-us/defender-endpoint/web-protection-overview",
+    link: "/telemetry-uploader.html",
+    reference: "https://learn.microsoft.com/en-us/defender-endpoint/web-protection-overview",
   },
   {
     title: "Global Infrastructure Deployment",
@@ -92,6 +93,11 @@ export default function ProjectsPage() {
               )}
             </h2>
             <p className="mt-2 text-foreground/70">{project.description}</p>
+            {project.reference && (
+              <p className="mt-2 text-sm text-foreground/60">
+                Reference: <a href={project.reference} className="underline hover:text-foreground" target="_blank" rel="noreferrer">Microsoft Defender Web Protection documentation</a>
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               {project.technologies.map((tech) => (
                 <span
