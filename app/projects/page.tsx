@@ -2,18 +2,19 @@ import Image from "next/image";
 
 const projects = [
   {
+    title: "Massive-Scale Low-Latency Data Transfer Microservice",
+    description:
+      "Designed and built a Microsoft security microservice that contributed to approximately $5M in annual savings while supporting web-protection capabilities such as web-threat detection, content filtering, custom URL/IP indicators, and allow, warn, or block enforcement. The service improved visibility into web activity and helped security teams investigate and respond to risky destinations across Microsoft Edge and other browsers.",
+    technologies: ["Microsoft Defender for Endpoint", "Azure", "C#", "Microservices", "Network Protection"],
+    link: "/telemetry-uploader.html",
+    reference: "https://learn.microsoft.com/en-us/defender-endpoint/web-protection-overview",
+  },
+  {
     title: "App Governance for Microsoft Security",
     description:
       "Lead designer and developer on the team that built Microsoft App Governance from the ground up. Instrumental in designing the network stack, microservices architecture, hosting infrastructure, and OData-based API that power visibility, governance, anomaly detection, policy alerts, and remediation for OAuth-enabled applications.",
     technologies: ["Microsoft Security", "Azure", "Microservices", "OData API", "Cloud Infrastructure"],
     link: "https://learn.microsoft.com/en-us/defender-cloud-apps/app-governance-manage-app-governance",
-  },
-  {
-    title: "Redmond Rentals",
-    description:
-      "Designed and built a production community tool-sharing marketplace for renting lawn equipment, power tools, ladders, and other household equipment from nearby neighbors. The platform supports ZIP-based discovery, listing creation and admin review, private pickup-area protection, owner discounts, ratings, and responsive web onboarding. Implemented multi-provider authentication, client-direct Vercel Blob image uploads, Stripe card payments with separate refundable deposit authorization, Stripe Connect owner payouts, Resend email notifications, and server-side rental and payment validation. Deployed the full-stack application on Vercel with a Prisma-backed database and documented legal, payment, and owner onboarding flows.",
-    technologies: ["Next.js", "TypeScript", "Express", "Prisma", "PostgreSQL", "Stripe", "Vercel", "Vercel Blob"],
-    link: "https://redmond-rentals.org",
   },
   {
     title: "College Explorer",
@@ -24,12 +25,12 @@ const projects = [
     link: "https://play.google.com/store/apps/details?id=com.gavs.college_app&hl=en",
   },
   {
-    title: "Cost-Saving Microservice",
+    title: "Redmond Rentals",
     description:
-      "Designed and built a Microsoft security microservice that contributed to approximately $5M in annual savings while supporting web-protection capabilities such as web-threat detection, content filtering, custom URL/IP indicators, and allow, warn, or block enforcement. The service improved visibility into web activity and helped security teams investigate and respond to risky destinations across Microsoft Edge and other browsers.",
-    technologies: ["Microsoft Defender for Endpoint", "Azure", "C#", "Microservices", "Network Protection"],
-    link: "/telemetry-uploader.html",
-    reference: "https://learn.microsoft.com/en-us/defender-endpoint/web-protection-overview",
+      "Designed and built a community tool-sharing marketplace for renting lawn equipment, power tools, ladders, and other household equipment from nearby neighbors. The platform supports ZIP-based discovery, admin-reviewed listings, protected pickup areas, owner discounts, ratings, multi-provider authentication, Stripe card payments with separate refundable deposit authorization, owner payouts, email notifications, and server-side rental validation.",
+    technologies: ["Next.js", "TypeScript", "Express", "Prisma", "PostgreSQL", "Stripe"],
+    image: "/images/redmond-rentals.jpg",
+    link: "https://redmond-rentals.org",
   },
   {
     title: "Global Infrastructure Deployment",
