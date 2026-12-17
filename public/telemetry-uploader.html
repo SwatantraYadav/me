@@ -514,9 +514,9 @@
 
         <h2 id="latency-checkpointing">When latency exposes checkpointing behavior</h2>
         <p>One high-latency region exposed an important interaction between slow processing and Event Hub checkpointing. Reads from blob storage and writes to the analytical backend were both slow. Throughput fell, and partition ownership sometimes moved before processing progress had been checkpointed.</p>
-        <p>Processing events, persisting checkpoints, and renewing partition ownership are distinct operations. Slow processing alone does not necessarily cause ownership to expire. Delayed or failed access to the checkpoint store can interfere with ownership renewal, but establishing that cause requires renewal errors, operation timings, and ownership history from the affected library.</p>
+        <p>Processing events, persisting checkpoints, and renewing partition ownership are distinct operations. Slow processing alone does not necessarily cause ownership to expire. Delayed or failed access to the checkpoint store can interfere with ownership renewal. Renewal errors, operation timings, and ownership history help diagnose these failures.</p>
         <p>When a new owner resumes from the last persisted checkpoint, already uploaded data after that position can be reprocessed. Replay is expected in an at-least-once pipeline and does not inherently block progress. Repeated ownership churn and replay can, however, consume enough capacity to prevent the service from catching up.</p>
-        <p>Checkpoint-after-write does not provide exactly-once output: a worker can complete a write and fail before saving its checkpoint. The output path must therefore tolerate duplicates or use idempotent writes or downstream deduplication. This article does not establish which duplicate-handling mechanism the deployed backend provides.</p>
+        <p>Checkpoint-after-write does not provide exactly-once output: a worker can complete a write and fail before saving its checkpoint. The output path must therefore tolerate duplicates or use idempotent writes or downstream deduplication.</p>
 
         <h3>Observed symptoms</h3>
         <ul>
@@ -612,8 +612,8 @@
 
         <h2 id="observability">Observability and operational safety</h2>
         <p>Telemetry Uploader exposes operational metrics and logs for cooldown, retry spikes, processing failures, critical errors, checkpoint failures, queue pressure, rate limiting, and memory pressure.</p>
-        <p>The capacity target is <strong>120 terabytes uploaded per day</strong>, not a measured throughput result reported here. The freshness objective (SLO) is <strong>P95 end-to-end latency of no more than 5 minutes</strong>. P95 is not a maximum: up to 5% of observations may exceed that threshold.</p>
-        <p>For evaluating this objective, define latency as the time from source-event creation to durable analytical output availability, including buffering and retries. The reporting window, sampled population, and treatment of events still awaiting completion must be specified before claiming compliance. A contractual SLA is not established by this article. Real-time processing remains the north-star goal as the system evolves.</p>
+        <p>The capacity target is <strong>120 terabytes uploaded per day</strong>. The freshness objective (SLO) is <strong>P95 end-to-end latency of no more than 5 minutes</strong>. P95 is not a maximum: up to 5% of observations may exceed that threshold.</p>
+        <p>For evaluating this objective, define latency as the time from source-event creation to durable analytical output availability, including buffering and retries. Track it over defined reporting windows with a consistent event population, and monitor events still awaiting completion alongside completed-event latency. Real-time processing remains the north-star goal as the system evolves.</p>
         <div class="metric-strip">
           <div class="metric"><span class="label">Freshness objective</span><span class="value">P95 &lt;= 5 min</span></div>
           <div class="metric"><span class="label">Proposed processing guarantee</span><span class="value">At least once</span></div>
@@ -638,11 +638,11 @@
         <h3>Implementation and validation status</h3>
         <ul>
           <li><strong>Implemented:</strong> the deployed ingestion service, partition-aware entity channels, packet construction, and operational metrics described above.</li>
-          <li><strong>Validated:</strong> cross-region processing tests showed that processing-region placement affected ingestion throughput. This article does not report a quantified improvement.</li>
+          <li><strong>Validated:</strong> cross-region processing tests showed that processing-region placement affected ingestion throughput.</li>
           <li><strong>Planned:</strong> the proposed bounded asynchronous batching design, finer-grained output partitioning, and a durable recovery path if checkpointing before final output is introduced.</li>
         </ul>
         <div class="callout">
-          <strong>Production status:</strong> The service is deployed and running. This article does not provide an availability measurement window, an availability definition, or measured latency percentiles, so it makes no quantified uptime or latency-compliance claim.
+          <strong>Production status:</strong> The service is deployed and running.
         </div>
         <p>The path forward is clear: batch writes closer to the packet limit, increase write parallelism, checkpoint safely but more progressively, recover buffered data through a storage-backed safety mechanism, and place processing closer to the best write path where needed.</p>
         <p>Telemetry Uploader's evolution is a useful example of production engineering in practice: start with a correct design, observe where real traffic breaks the assumptions, and then reshape the architecture around the bottlenecks that actually matter.</p>
