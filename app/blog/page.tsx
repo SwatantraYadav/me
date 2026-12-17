@@ -2,7 +2,7 @@ import { BlogActionButtons } from "../components/BlogActionButtons";
 
 const posts = [
   {
-    title: "Telemetry Uploader: Scaling a Telemetry Pipeline Through Latency, Backlog, and Checkpointing Pressure",
+    title: "Building a High-Throughput, Near-Real-Time Telemetry Ingestion Pipeline",
     likesKey: "Building Scalable Microservices",
     date: "February 5, 2026",
     excerpt:
