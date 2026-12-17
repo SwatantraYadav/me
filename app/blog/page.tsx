@@ -2,10 +2,11 @@ import { BlogActionButtons } from "../components/BlogActionButtons";
 
 const posts = [
   {
-    title: "Building Scalable Microservices",
+    title: "Telemetry Uploader: Scaling a Telemetry Pipeline Through Latency, Backlog, and Checkpointing Pressure",
+    likesKey: "Building Scalable Microservices",
     date: "February 5, 2026",
     excerpt:
-      "How a stateless, partition-aware ingestion service scales reliably using Event Hub consumer groups, entity channels, and bounded asynchronous batching.",
+      "Lessons from a partition-aware telemetry pipeline, with proposed improvements to batching, durable checkpointing, and write parallelism.",
     tags: ["Architecture", "Distributed Systems", "Event Hubs"],
     href: "/telemetry-uploader.html",
   },
@@ -68,9 +69,9 @@ export default function BlogPage() {
                 </span>
               ))}
             </div>
-            
+
             <div className="mt-4 pt-4 border-t border-foreground/10">
-              <BlogActionButtons title={post.title} href={post.href} />
+              <BlogActionButtons title={post.title} href={post.href} likesKey={post.likesKey} />
             </div>
           </article>
         ))}

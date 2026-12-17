@@ -463,10 +463,11 @@
           Share
         </button>
       </div>
+      <p id="like-status" role="status" hidden></p>
       <div class="meta">
         <span class="pill">Telemetry ingestion</span>
         <span class="pill">Event Hubs</span>
-        <span class="pill">Cosmos-scale writes</span>
+        <span class="pill">High-throughput writes</span>
         <span class="pill">Checkpointing</span>
       </div>
     </section>
@@ -477,7 +478,7 @@
 
     <div class="content">
       <article>
-        <p>Telemetry Uploader was built to move telemetry from front-end Event Hubs into a shared analytical storage backend, where research and analysis teams can consume it reliably. The service reads telemetry events, loads referenced blob payloads, converts them into telemetry envelopes, and writes them in a durable protobuf format.</p>
+        <p>Telemetry Uploader was built to move telemetry from front-end Event Hubs into a shared analytical storage backend, where research and analysis teams can consume it reliably. The service reads telemetry events, loads referenced blob payloads, converts them into telemetry envelopes, and writes protobuf-encoded packets to durable storage. Protobuf defines the serialization format; durability depends on the storage backend and its write acknowledgments.</p>
 
         <p>At small or moderate scale, this is mostly an ingestion problem. At production scale, it becomes a distributed systems problem. The service has to deal with regional latency, Event Hub partition ownership, checkpointing semantics, write limits, batching efficiency, memory pressure, and large differences in telemetry volume across regions.</p>
 
@@ -498,9 +499,10 @@
         </ol>
 
         <h2 id="architecture">Architecture overview</h2>
-        <p>Telemetry Uploader runs as a stateless service and relies on an Event Hub telemetry library for reads, checkpointing, retry handling, cooldown behavior, and error accounting. The service owns producer logic, while a shared entity library owns packet construction and write abstractions.</p>
+        <p>Telemetry Uploader runs as a service with transient in-memory buffers and externally stored durable progress. It relies on an Event Hub telemetry library for reads, checkpointing, retry handling, cooldown behavior, and error accounting. The service owns producer logic, while a shared entity library owns packet construction and write abstractions.</p>
         <p>The service is deployed on Kubernetes across multiple Azure regions to improve resiliency, regional failover options, and proximity to high-volume telemetry sources.</p>
         <p>A key design choice is partition-aware processing. Event Hub partitions define the natural concurrency model. The service scales horizontally by assigning workers to partitions through a consumer group.</p>
+        <p>With the Event Hubs processor ownership model, each partition has one active processing owner within a consumer group. Adding more processor instances than partitions does not increase partition-level read parallelism; parallel work within a partition still requires coordinated checkpoint tracking.</p>
 
         <div class="callout">
           <strong>Core abstraction:</strong> entity channels buffer data by entity type, Event Hub partition, and time window. They reduce write-call volume by accumulating data before flushing packets.
@@ -511,8 +513,10 @@
         <p>Each packet includes a delimiter, signature, payload metadata, integrity hash, and protobuf payload. This structure allows downstream readers to process appended files safely and validate packet integrity.</p>
 
         <h2 id="latency-checkpointing">When latency exposes checkpointing behavior</h2>
-        <p>One high-latency region exposed an important interaction between slow processing and Event Hub checkpointing. Reads from blob storage and writes to the analytical backend were both slow. That reduced throughput, but it also created cases where workers did not complete checkpointing before partition ownership moved to another worker.</p>
-        <p>When checkpointing does not complete, already uploaded data can be reprocessed. From Event Hub's perspective, the partition position has not advanced. A new owner can pick up the same events again, causing duplicate work and blocking forward progress.</p>
+        <p>One high-latency region exposed an important interaction between slow processing and Event Hub checkpointing. Reads from blob storage and writes to the analytical backend were both slow. Throughput fell, and partition ownership sometimes moved before processing progress had been checkpointed.</p>
+        <p>Processing events, persisting checkpoints, and renewing partition ownership are distinct operations. Slow processing alone does not necessarily cause ownership to expire. Delayed or failed access to the checkpoint store can interfere with ownership renewal, but establishing that cause requires renewal errors, operation timings, and ownership history from the affected library.</p>
+        <p>When a new owner resumes from the last persisted checkpoint, already uploaded data after that position can be reprocessed. Replay is expected in an at-least-once pipeline and does not inherently block progress. Repeated ownership churn and replay can, however, consume enough capacity to prevent the service from catching up.</p>
+        <p>Checkpoint-after-write does not provide exactly-once output: a worker can complete a write and fail before saving its checkpoint. The output path must therefore tolerate duplicates or use idempotent writes or downstream deduplication. This article does not establish which duplicate-handling mechanism the deployed backend provides.</p>
 
         <h3>Observed symptoms</h3>
         <ul>
@@ -524,7 +528,7 @@
 
         <h2 id="original-design">Original correctness-first design</h2>
         <p>The original design prioritized no data loss. Batches were processed before messages were marked complete, and checkpointing advanced only after the service had enough confidence that data had been written safely.</p>
-        <p>This design avoids checkpointing before durable writes and reduces checkpoint frequency. But under high latency, the downside becomes visible. If a batch takes too long, partition ownership can move before checkpointing finishes. The system then does not reflect work already completed.</p>
+        <p>This design avoids checkpointing before durable writes and reduces checkpoint frequency. Under high latency, a larger amount of completed work can remain beyond the last persisted checkpoint. If ownership changes because of rebalancing, a worker failure, or an ownership-renewal failure, the next owner may replay that work. A long-running batch is not, by itself, evidence that ownership renewal failed.</p>
 
         <h2 id="per-entity-writes">The per-entity write problem</h2>
         <p>A second scaling issue was write granularity. The intended design was to batch data into larger packets, similar to prior forwarding systems. But the implementation became too conservative: to guarantee no data loss, it could flush data per entity, even when an entity was very small.</p>
@@ -532,7 +536,7 @@
 
         <div class="comparison">
           <section class="card">
-            <h3>Current behavior to avoid at scale</h3>
+            <h3>Original behavior to avoid at scale</h3>
             <ul>
               <li>Read events from Event Hub.</li>
               <li>Push each event to an entity channel.</li>
@@ -573,20 +577,22 @@
         </div>
 
         <h2 id="batching-redesign">Proposed batching redesign</h2>
-        <p>The redesigned approach moves Telemetry Uploader closer to the original bulk-write intent. Instead of flushing tiny payloads immediately, entity channels accumulate data until they approach the packet threshold and then flush asynchronously.</p>
-        <p>This dramatically reduces write-call volume. It also helps the Event Hub processing loop avoid stop-and-wait behavior, allowing the service to continue reading and parsing while writes complete in parallel.</p>
+        <p>The proposed approach moves Telemetry Uploader closer to the original bulk-write intent. Instead of flushing tiny payloads immediately, entity channels would accumulate data and flush asynchronously when either a packet-size threshold or a maximum buffering interval is reached. The interval is necessary so low-volume channels do not wait indefinitely for a full packet.</p>
+        <p>The design must bound total buffered bytes, active channels, and concurrent writes. When those bounds are reached, backpressure must slow intake rather than allow memory use to grow without limit. Packet sizing must include framing and metadata overhead; an individual payload that exceeds the limit needs supported splitting or a durable recovery path, not an oversized write or silent discard.</p>
+        <p>Batching is expected to reduce write-call volume and allow reading and parsing to overlap with writes. The actual throughput gain and end-to-end latency must be measured under representative traffic and storage throttling.</p>
 
         <h2 id="checkpointing-tradeoff">The checkpointing tradeoff</h2>
-        <p>The redesign introduces a real tradeoff. If the service checkpoints earlier while data is still buffered in memory, a worker crash could lose unflushed data. The exposure can be bounded, but it is not zero.</p>
-        <p>The right answer is not simply choosing safety or speed. The practical design is to batch aggressively for throughput, keep checkpointing semantics honest, add recovery mechanisms for buffered data, and make residual risk visible and bounded.</p>
+        <p>Batching does not require checkpointing before data is durable. The proposed default is to flush batches asynchronously while advancing each partition's checkpoint only through its contiguous sequence of durably completed events. This preserves at-least-once processing while allowing writes to overlap.</p>
+        <p>Checkpointing while data exists only in memory would weaken that guarantee: a crash could lose events that the next owner would skip. If the design checkpoints before final output is durable, a recovery record containing enough information to replay the work must already be durably acknowledged. That recovery path also needs monitored retries and duplicate-safe replay.</p>
 
         <div class="callout">
-          <strong>Mitigation:</strong> write unflushed data to a dead-letter or storage-backed recovery path during shutdown where possible, so the service can preserve buffered data without reverting to synchronous per-entity writes.
+          <strong>Shutdown is best-effort:</strong> draining buffers during graceful shutdown can reduce replay, but it cannot protect against abrupt termination or node failure. Crash safety must come from leaving unfinished events uncheckpointed or durably recording their recovery data before checkpointing, not from relying on a shutdown hook.
         </div>
 
         <h2 id="eventhub-constraints">Event Hub checkpointing constraints</h2>
-        <p>Event Hub checkpointing has ordering constraints. A consumer cannot safely checkpoint a later message and then go back to an earlier one. The checkpoint represents a position in the partition stream.</p>
-        <p>That means per-message checkpointing is only safe when all earlier messages in the partition have been processed or intentionally classified as failed. If processing is parallelized, the service needs to know the highest consecutive completed offset before checkpointing.</p>
+        <p>An Event Hub checkpoint represents a position in one partition, not a set of independently acknowledged messages. Advancing past unfinished work means a new owner resuming from that checkpoint can skip it. Explicit replay from an earlier position is possible, but it is not a substitute for safe checkpoint advancement.</p>
+        <p>Advance a partition's checkpoint only when every event through that position has completed durably, been durably recorded for recovery, or been explicitly discarded under an approved policy. Merely classifying an event as failed is insufficient. If one event produces multiple entities or packets, all required writes must complete before that event is checkpoint-eligible.</p>
+        <p>With parallel processing, track completion in partition order and checkpoint only through the highest contiguous completed position. Later writes may finish first, but they must not move the checkpoint past an unfinished earlier event.</p>
 
         <h2 id="throughput-backlog">Healthy services can still fall behind</h2>
         <p>Another high-volume region showed a related but different scaling problem. The service was healthy: workers were running, processing was active, and errors were not the primary driver. The issue was sustained throughput. Incoming volume exceeded the rate at which data could be written.</p>
@@ -597,8 +603,8 @@
         <p>This validated an important hypothesis: the bottleneck was not only Event Hub reads or worker count. The network relationship between the processing region and the storage backend materially affected ingestion throughput.</p>
 
         <h2 id="parallelism">Increasing write parallelism</h2>
-        <p>The next major improvement is increasing write parallelism by changing output partitioning. The original entity channel model grouped data by entity type, partition, and larger time windows. A more granular model creates more independent output targets and allows the service to spread writes across more files.</p>
-        <p>The tradeoff is more files and more coordination, but for high-volume regions the throughput gain is worth it.</p>
+        <p>A proposed next improvement is increasing write parallelism by changing output partitioning. The original entity channel model grouped data by entity type, partition, and larger time windows. A more granular model would create more independent output targets and allow the service to spread writes across more files.</p>
+        <p>The tradeoff is more files, more coordination, and potentially higher downstream read costs. More targets help only when target-level write contention is a bottleneck; concurrency must remain bounded and respect backend throttling. Representative load tests should establish whether the throughput gain justifies those costs.</p>
 
         <h2 id="dominant-entities">Handling dominant entities separately</h2>
         <p>When one entity type accounts for a large share of traffic, it can dominate buffers, write pressure, and backlog behavior. Treating dominant entities separately gives the service more control over batching, prioritization, and write concurrency.</p>
@@ -606,18 +612,19 @@
 
         <h2 id="observability">Observability and operational safety</h2>
         <p>Telemetry Uploader exposes operational metrics and logs for cooldown, retry spikes, processing failures, critical errors, checkpoint failures, queue pressure, rate limiting, and memory pressure.</p>
-        <p>The current operating target is <strong>120 terabytes uploaded per day</strong>. The acceptable latency SLA is <strong>a maximum 5-minute delay at the 95th percentile</strong>. Real-time processing remains the north-star goal as the system evolves.</p>
+        <p>The capacity target is <strong>120 terabytes uploaded per day</strong>, not a measured throughput result reported here. The freshness objective (SLO) is <strong>P95 end-to-end latency of no more than 5 minutes</strong>. P95 is not a maximum: up to 5% of observations may exceed that threshold.</p>
+        <p>For evaluating this objective, define latency as the time from source-event creation to durable analytical output availability, including buffering and retries. The reporting window, sampled population, and treatment of events still awaiting completion must be specified before claiming compliance. A contractual SLA is not established by this article. Real-time processing remains the north-star goal as the system evolves.</p>
         <div class="metric-strip">
-          <div class="metric"><span class="label">Latency SLA</span><span class="value">P95 <= 5 min</span></div>
-          <div class="metric"><span class="label">Reliability</span><span class="value">Retries</span></div>
-          <div class="metric"><span class="label">Daily Scale</span><span class="value">120 TB/day</span></div>
+          <div class="metric"><span class="label">Freshness objective</span><span class="value">P95 &lt;= 5 min</span></div>
+          <div class="metric"><span class="label">Proposed processing guarantee</span><span class="value">At least once</span></div>
+          <div class="metric"><span class="label">Daily capacity target</span><span class="value">120 TB/day</span></div>
         </div>
         <p>The most important lesson is that success counts alone are insufficient. Backlog and creation-to-processing latency are critical signals. For telemetry pipelines, processed eventually is not always good enough.</p>
 
         <h2 id="lessons">Lessons learned</h2>
         <ul>
           <li><strong>Healthy services can still fall behind.</strong> Throughput and latency problems may not show up as simple error-rate problems.</li>
-          <li><strong>Latency can expose checkpointing weaknesses.</strong> Slow reads and writes can cause partition ownership transfers before checkpointing completes.</li>
+          <li><strong>Latency can expose checkpointing weaknesses.</strong> High latency in checkpoint storage operations can delay ownership renewal, potentially causing partition ownership transfers. If ownership changes before processing progress is checkpointed, events may be reprocessed.</li>
           <li><strong>Per-entity writes do not scale.</strong> A correctness-first implementation that flushes tiny entities immediately can become the bottleneck.</li>
           <li><strong>Batching must be deliberate.</strong> Larger packets reduce write calls, but the service must preserve payload boundaries and manage buffered-data risk.</li>
           <li><strong>Checkpointing must respect partition order.</strong> Parallel processing is useful, but checkpoints must advance only through the highest consecutive completed position.</li>
@@ -628,11 +635,18 @@
 
         <h2 id="conclusion">Conclusion</h2>
         <p>Telemetry Uploader began as a telemetry bridge from Event Hubs to a shared analytical backend. At production scale, it became a distributed ingestion system shaped by regional latency, partition ownership, checkpoint semantics, write limits, memory pressure, and telemetry growth.</p>
+        <h3>Implementation and validation status</h3>
+        <ul>
+          <li><strong>Implemented:</strong> the deployed ingestion service, partition-aware entity channels, packet construction, and operational metrics described above.</li>
+          <li><strong>Validated:</strong> cross-region processing tests showed that processing-region placement affected ingestion throughput. This article does not report a quantified improvement.</li>
+          <li><strong>Planned:</strong> the proposed bounded asynchronous batching design, finer-grained output partitioning, and a durable recovery path if checkpointing before final output is introduced.</li>
+        </ul>
         <div class="callout">
-          <strong>Production outcome:</strong> The service has been deployed and is running with <strong>100% uptime</strong> at very low latency. Operationally, it works like a refrigerator: always on, stable, and quietly reliable.
+          <strong>Production status:</strong> The service is deployed and running. This article does not provide an availability measurement window, an availability definition, or measured latency percentiles, so it makes no quantified uptime or latency-compliance claim.
         </div>
         <p>The path forward is clear: batch writes closer to the packet limit, increase write parallelism, checkpoint safely but more progressively, recover buffered data through a storage-backed safety mechanism, and place processing closer to the best write path where needed.</p>
         <p>Telemetry Uploader's evolution is a useful example of production engineering in practice: start with a correct design, observe where real traffic breaks the assumptions, and then reshape the architecture around the bottlenecks that actually matter.</p>
+        <p>For the underlying platform semantics, see Microsoft's documentation on <a href="https://learn.microsoft.com/en-us/azure/event-hubs/event-processor-balance-partition-load">partition ownership, load balancing, and checkpointing</a>.</p>
         <p style="margin-top: 32px; font-weight: 600;">
           <a href="https://swatantra.bio/">Swatantra Yadav</a>
         </p>
@@ -662,49 +676,55 @@
       const likeBtn = document.querySelector('.like-btn');
       const shareBtn = document.querySelector('.share-btn');
       const likeCount = document.querySelector('.like-count');
-      const title = "Building Scalable Microservices"; // Post title to match
+      const likeStatus = document.getElementById('like-status');
+      const likesKey = "Building Scalable Microservices";
       
       let likes = 0;
+
+      async function readLikesResponse(response) {
+        if (!response.ok) {
+          throw new Error(`Likes request failed (${response.status})`);
+        }
+        const data = await response.json();
+        if (!Number.isSafeInteger(data.likes) || data.likes < 0) {
+          throw new Error("Invalid likes response");
+        }
+        return data.likes;
+      }
       
       // Fetch initial likes from the API
-      fetch(`/api/likes?title=${encodeURIComponent(title)}`)
-        .then(res => res.json())
-        .then(data => {
-          if (data.likes !== undefined) {
-            likes = data.likes;
-            likeCount.textContent = likes;
-            if (likes > 0) {
-              likeBtn.classList.add('liked');
-              likeBtn.querySelector('svg').style.fill = 'currentColor';
-            }
-          }
+      fetch(`/api/likes?title=${encodeURIComponent(likesKey)}`)
+        .then(readLikesResponse)
+        .then(count => {
+          likes = count;
+          likeCount.textContent = likes;
         })
-        .catch(err => console.error("Error fetching likes:", err));
+        .catch(err => {
+          console.error("Error fetching likes:", err);
+          likeStatus.textContent = "Could not load likes. Please try again.";
+          likeStatus.hidden = false;
+        });
       
       likeBtn.addEventListener('click', async (e) => {
         e.preventDefault();
+        likeBtn.disabled = true;
+        likeStatus.hidden = true;
         
         try {
           const res = await fetch('/api/likes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title })
+            body: JSON.stringify({ title: likesKey })
           });
-          const data = await res.json();
-          
-          if (data.likes !== undefined) {
-            likes = data.likes;
-            likeCount.textContent = likes;
-            likeBtn.classList.add('liked');
-            likeBtn.querySelector('svg').style.fill = 'currentColor';
-          }
-        } catch (err) {
-          console.error("Error updating likes:", err);
-          // Fallback UI update
-          likes++;
+          likes = await readLikesResponse(res);
           likeCount.textContent = likes;
           likeBtn.classList.add('liked');
-          likeBtn.querySelector('svg').style.fill = 'currentColor';
+        } catch (err) {
+          console.error("Error updating likes:", err);
+          likeStatus.textContent = "Could not save your like. Please try again.";
+          likeStatus.hidden = false;
+        } finally {
+          likeBtn.disabled = false;
         }
       });
       
