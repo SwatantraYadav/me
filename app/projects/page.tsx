@@ -19,10 +19,20 @@ const projects = [
   {
     title: "College Explorer",
     description:
-      "Built and published an Android college-discovery app with more than 5,000 downloads. It helps students research, compare, and save colleges using Google sign-in, College Scorecard data, map-based exploration, locally stored favorites, and a community discussion experience.",
-    technologies: ["Android", "Firebase", "Google Maps", "College Scorecard API"],
+      "Built and published a free college-discovery app for students, parents, and counselors. College Explorer brings together data on more than 5,000 U.S. colleges, including acceptance rates, costs, popular majors, graduation rates, starting salaries, locations, campus sizes, and application deadlines. Users can compare colleges side by side and build Reach, Match, and Safety lists.",
+    technologies: ["Flutter", "iOS", "Android", "Firebase", "Google Maps", "College Scorecard API"],
     image: "/images/college-explorer-search.png",
     link: "https://play.google.com/store/apps/details?id=com.gavs.college_app&hl=en",
+    storeLinks: [
+      {
+        label: "App Store",
+        href: "https://apps.apple.com/us/app/college-explorer-us-colleges/id6838979861",
+      },
+      {
+        label: "Google Play",
+        href: "https://play.google.com/store/apps/details?id=com.gavs.college_app",
+      },
+    ],
   },
   {
     title: "Redmond Rentals",
@@ -112,6 +122,21 @@ export default function ProjectsPage() {
               <p className="mt-2 text-sm text-foreground/60">
                 Reference: <a href={project.reference} className="underline hover:text-foreground" target="_blank" rel="noreferrer">Microsoft Defender Web Protection documentation</a>
               </p>
+            )}
+            {project.storeLinks && (
+              <div className="mt-4 flex flex-wrap gap-3">
+                {project.storeLinks.map((store) => (
+                  <a
+                    key={store.href}
+                    href={store.href}
+                    className="rounded-md border border-foreground/20 px-3 py-2 text-sm font-medium hover:border-foreground/50 hover:underline"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {store.label} →
+                  </a>
+                ))}
+              </div>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {project.technologies.map((tech) => (
