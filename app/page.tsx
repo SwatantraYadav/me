@@ -82,6 +82,45 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <section className="mt-8 w-full max-w-4xl rounded-2xl border border-foreground/10 p-6 text-left shadow-sm opacity-0 animate-fade-in animate-delay-400">
+        <div className="grid gap-6 md:grid-cols-[220px_1fr] md:items-center">
+          <Image
+            src="/images/redmond-rentals.jpg"
+            alt="Redmond Rentals website"
+            width={220}
+            height={220}
+            className="h-56 w-full rounded-xl object-cover"
+          />
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-foreground/60">
+              Featured marketplace
+            </p>
+            <h2 className="mt-1 text-3xl font-bold">Redmond Rentals</h2>
+            <p className="mt-3 text-foreground/70">
+              A community tool-sharing marketplace for renting lawn equipment, power tools, ladders, and other household equipment from nearby neighbors.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a
+                href="https://redmond-rentals.org"
+                className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Visit website →
+              </a>
+              <a
+                href="https://play.google.com/store/apps/details?id=com.gavs.whybuy&pcampaignid=web_share"
+                className="rounded-md border border-foreground/20 px-4 py-2 text-sm font-medium hover:border-foreground/50 hover:underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Get it on Google Play →
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
