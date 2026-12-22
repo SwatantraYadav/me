@@ -43,6 +43,45 @@ export default function Home() {
           Read Telemetry Uploader Blog
         </a>
       </div>
+
+      <section className="mt-16 w-full max-w-4xl rounded-2xl border border-foreground/10 p-6 text-left shadow-sm opacity-0 animate-fade-in animate-delay-400">
+        <div className="grid gap-6 md:grid-cols-[220px_1fr] md:items-center">
+          <Image
+            src="/images/college-explorer-search.png"
+            alt="College Explorer app"
+            width={220}
+            height={220}
+            className="h-56 w-full rounded-xl object-cover"
+          />
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-foreground/60">
+              Featured app
+            </p>
+            <h2 className="mt-1 text-3xl font-bold">College Explorer – US Colleges</h2>
+            <p className="mt-3 text-foreground/70">
+              A free college research app for students, parents, and counselors. Explore more than 5,000 U.S. colleges, compare admissions and costs, discover majors, and build Reach, Match, and Safety lists.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a
+                href="https://apps.apple.com/us/app/college-explorer-us-colleges/id6838979861"
+                className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Download on the App Store →
+              </a>
+              <a
+                href="https://play.google.com/store/apps/details?id=com.gavs.college_app"
+                className="rounded-md border border-foreground/20 px-4 py-2 text-sm font-medium hover:border-foreground/50 hover:underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Get it on Google Play →
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
