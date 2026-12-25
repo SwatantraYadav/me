@@ -110,6 +110,14 @@ export default function Home() {
                 Visit website →
               </a>
               <a
+                href="https://apps.apple.com/us/app/redmond-rentals/id6850050495"
+                className="rounded-md border border-foreground/20 px-4 py-2 text-sm font-medium hover:border-foreground/50 hover:underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Download on the App Store →
+              </a>
+              <a
                 href="https://play.google.com/store/apps/details?id=com.gavs.whybuy&pcampaignid=web_share"
                 className="rounded-md border border-foreground/20 px-4 py-2 text-sm font-medium hover:border-foreground/50 hover:underline"
                 target="_blank"
